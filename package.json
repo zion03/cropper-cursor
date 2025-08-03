@@ -1,0 +1,17 @@
+{
+  "name": "custom-cup-designer-mvp",
+  "version": "1.0.0",
+  "description": "MVP for custom cup design tool with cylindrical mapping and print-ready output",
+  "main": "index.html",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "dev": "python3 -m http.server 8000"
+  },
+  "keywords": ["cup", "design", "customization", "print", "cylindrical-mapping"],
+  "author": "Your Name",
+  "license": "MIT",
+  "dependencies": {
+    "fabric": "^5.3.0"
+  },
+  "devDependencies": {}
+}
