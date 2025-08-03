@@ -250,23 +250,40 @@ class CupDesigner {
         const cupWidth = width * 0.6;
         const cupHeight = height * 0.7;
         
-        // Draw cup shape (simplified cylinder)
+        // Draw curved cup wrap shape (trapezoidal with curved edges)
         ctx.strokeStyle = '#333';
         ctx.lineWidth = 2;
+        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         
-        // Top ellipse
-        ctx.ellipse(centerX, centerY - cupHeight/2, cupWidth/2, cupWidth/4, 0, 0, 2 * Math.PI);
+        // Calculate the curved cup wrap dimensions
+        const topWidth = cupWidth * 1.1; // Top is wider
+        const bottomWidth = cupWidth * 0.9; // Bottom is narrower
+        const curveHeight = cupHeight * 0.1; // Height of the curved edges
         
-        // Bottom ellipse
-        ctx.ellipse(centerX, centerY + cupHeight/2, cupWidth/2, cupWidth/4, 0, 0, 2 * Math.PI);
+        // Start from top-left
+        ctx.moveTo(centerX - topWidth/2, centerY - cupHeight/2);
         
-        // Connect sides
-        ctx.moveTo(centerX - cupWidth/2, centerY - cupHeight/2);
-        ctx.lineTo(centerX - cupWidth/2, centerY + cupHeight/2);
-        ctx.moveTo(centerX + cupWidth/2, centerY - cupHeight/2);
-        ctx.lineTo(centerX + cupWidth/2, centerY + cupHeight/2);
+        // Top curved edge
+        ctx.quadraticCurveTo(
+            centerX, centerY - cupHeight/2 - curveHeight,
+            centerX + topWidth/2, centerY - cupHeight/2
+        );
         
+        // Right side (slightly angled inward)
+        ctx.lineTo(centerX + bottomWidth/2, centerY + cupHeight/2);
+        
+        // Bottom curved edge
+        ctx.quadraticCurveTo(
+            centerX, centerY + cupHeight/2 + curveHeight,
+            centerX - bottomWidth/2, centerY + cupHeight/2
+        );
+        
+        // Left side (slightly angled inward)
+        ctx.lineTo(centerX - topWidth/2, centerY - cupHeight/2);
+        
+        // Fill the shape
+        ctx.fill();
         ctx.stroke();
     }
 
@@ -277,85 +294,151 @@ class CupDesigner {
         const cupWidth = width * 0.6;
         const cupHeight = height * 0.7;
         
+        // Calculate the curved cup wrap dimensions
+        const topWidth = cupWidth * 1.1;
+        const bottomWidth = cupWidth * 0.9;
+        
         objects.forEach(obj => {
             if (obj.type === 'image') {
-                this.mapImageToCylinder(ctx, obj, centerX, centerY, cupWidth, cupHeight);
+                this.mapImageToCupWrap(ctx, obj, centerX, centerY, topWidth, bottomWidth, cupHeight);
             } else if (obj.type === 'text') {
-                this.mapTextToCylinder(ctx, obj, centerX, centerY, cupWidth, cupHeight);
+                this.mapTextToCupWrap(ctx, obj, centerX, centerY, topWidth, bottomWidth, cupHeight);
             }
         });
     }
 
-    mapImageToCylinder(ctx, imageObj, centerX, centerY, cupWidth, cupHeight) {
+    mapImageToCupWrap(ctx, imageObj, centerX, centerY, topWidth, bottomWidth, cupHeight) {
         // Get image data from fabric object
         const img = imageObj.getElement();
         if (!img) return;
 
-        // Calculate mapping parameters
-        const segments = 20; // Number of vertical segments for cylindrical mapping
-        const segmentWidth = cupWidth / segments;
+        // Create a clipping path for the cup wrap shape
+        ctx.save();
+        ctx.beginPath();
         
-        for (let i = 0; i < segments; i++) {
-            const x = centerX - cupWidth/2 + i * segmentWidth;
-            const angle = (i / segments) * Math.PI;
-            const scaleX = Math.cos(angle);
-            
-            if (Math.abs(scaleX) > 0.1) { // Only draw visible segments
-                ctx.save();
-                ctx.translate(x, centerY - cupHeight/2);
-                ctx.scale(scaleX, 1);
-                
-                // Calculate source rectangle
-                const srcX = (i / segments) * img.width;
-                const srcWidth = img.width / segments;
-                
-                ctx.drawImage(
-                    img,
-                    srcX, 0, srcWidth, img.height,
-                    0, 0, segmentWidth, cupHeight
-                );
-                
-                ctx.restore();
-            }
-        }
+        // Calculate the curved cup wrap dimensions
+        const curveHeight = cupHeight * 0.1;
+        
+        // Start from top-left
+        ctx.moveTo(centerX - topWidth/2, centerY - cupHeight/2);
+        
+        // Top curved edge
+        ctx.quadraticCurveTo(
+            centerX, centerY - cupHeight/2 - curveHeight,
+            centerX + topWidth/2, centerY - cupHeight/2
+        );
+        
+        // Right side (slightly angled inward)
+        ctx.lineTo(centerX + bottomWidth/2, centerY + cupHeight/2);
+        
+        // Bottom curved edge
+        ctx.quadraticCurveTo(
+            centerX, centerY + cupHeight/2 + curveHeight,
+            centerX - bottomWidth/2, centerY + cupHeight/2
+        );
+        
+        // Left side (slightly angled inward)
+        ctx.lineTo(centerX - topWidth/2, centerY - cupHeight/2);
+        
+        ctx.clip();
+
+        // Calculate image position and size within the cup wrap
+        const imageLeft = imageObj.left;
+        const imageTop = imageObj.top;
+        const imageWidth = imageObj.width * imageObj.scaleX;
+        const imageHeight = imageObj.height * imageObj.scaleY;
+        
+        // Map the image to the cup wrap area
+        const wrapLeft = centerX - topWidth/2;
+        const wrapTop = centerY - cupHeight/2;
+        const wrapWidth = topWidth;
+        const wrapHeight = cupHeight;
+        
+        // Calculate the relative position of the image within the design canvas
+        const canvasWidth = this.canvas.width;
+        const canvasHeight = this.canvas.height;
+        
+        const relativeX = (imageLeft + imageWidth/2) / canvasWidth;
+        const relativeY = (imageTop + imageHeight/2) / canvasHeight;
+        
+        // Map to cup wrap coordinates
+        const targetX = wrapLeft + relativeX * wrapWidth - imageWidth/2;
+        const targetY = wrapTop + relativeY * wrapHeight - imageHeight/2;
+        
+        // Draw the image with proper scaling for the trapezoidal shape
+        ctx.drawImage(
+            img,
+            targetX, targetY, imageWidth, imageHeight
+        );
+        
+        ctx.restore();
     }
 
-    mapTextToCylinder(ctx, textObj, centerX, centerY, cupWidth, cupHeight) {
+    mapTextToCupWrap(ctx, textObj, centerX, centerY, topWidth, bottomWidth, cupHeight) {
         const text = textObj.text;
         const fontSize = textObj.fontSize * 0.5; // Scale down for preview
         const color = textObj.fill;
         
+        // Create a clipping path for the cup wrap shape
         ctx.save();
+        ctx.beginPath();
+        
+        // Calculate the curved cup wrap dimensions
+        const curveHeight = cupHeight * 0.1;
+        
+        // Start from top-left
+        ctx.moveTo(centerX - topWidth/2, centerY - cupHeight/2);
+        
+        // Top curved edge
+        ctx.quadraticCurveTo(
+            centerX, centerY - cupHeight/2 - curveHeight,
+            centerX + topWidth/2, centerY - cupHeight/2
+        );
+        
+        // Right side (slightly angled inward)
+        ctx.lineTo(centerX + bottomWidth/2, centerY + cupHeight/2);
+        
+        // Bottom curved edge
+        ctx.quadraticCurveTo(
+            centerX, centerY + cupHeight/2 + curveHeight,
+            centerX - bottomWidth/2, centerY + cupHeight/2
+        );
+        
+        // Left side (slightly angled inward)
+        ctx.lineTo(centerX - topWidth/2, centerY - cupHeight/2);
+        
+        ctx.clip();
+
+        // Calculate text position within the cup wrap
+        const textLeft = textObj.left;
+        const textTop = textObj.top;
+        const textWidth = textObj.width * textObj.scaleX;
+        const textHeight = textObj.height * textObj.scaleY;
+        
+        // Map the text to the cup wrap area
+        const wrapLeft = centerX - topWidth/2;
+        const wrapTop = centerY - cupHeight/2;
+        const wrapWidth = topWidth;
+        const wrapHeight = cupHeight;
+        
+        // Calculate the relative position of the text within the design canvas
+        const canvasWidth = this.canvas.width;
+        const canvasHeight = this.canvas.height;
+        
+        const relativeX = (textLeft + textWidth/2) / canvasWidth;
+        const relativeY = (textTop + textHeight/2) / canvasHeight;
+        
+        // Map to cup wrap coordinates
+        const targetX = wrapLeft + relativeX * wrapWidth - textWidth/2;
+        const targetY = wrapTop + relativeY * wrapHeight - textHeight/2;
+        
+        // Draw the text
         ctx.font = `${fontSize}px Arial`;
         ctx.fillStyle = color;
-        ctx.textAlign = 'center';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
         
-        // Position text on cup surface
-        const textY = centerY + fontSize/2;
-        const textX = centerX;
-        
-        // Apply cylindrical distortion
-        const segments = 10;
-        const segmentWidth = cupWidth / segments;
-        
-        for (let i = 0; i < segments; i++) {
-            const x = centerX - cupWidth/2 + i * segmentWidth;
-            const angle = (i / segments) * Math.PI;
-            const scaleX = Math.cos(angle);
-            
-            if (Math.abs(scaleX) > 0.1) {
-                ctx.save();
-                ctx.translate(x, textY);
-                ctx.scale(scaleX, 1);
-                
-                const charIndex = Math.floor((i / segments) * text.length);
-                if (charIndex < text.length) {
-                    ctx.fillText(text[charIndex], 0, 0);
-                }
-                
-                ctx.restore();
-            }
-        }
+        ctx.fillText(text, targetX, targetY);
         
         ctx.restore();
     }
@@ -381,7 +464,7 @@ class CupDesigner {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         
-        // Calculate print dimensions
+        // Calculate print dimensions for cup wrap
         const printWidth = this.cupDiameter * Math.PI + this.bleedArea * 2; // cm
         const printHeight = this.cupHeight + this.bleedArea * 2; // cm
         
@@ -413,25 +496,67 @@ class CupDesigner {
         ctx.strokeRect(x + safeMargin, y + safeMargin, 
                       scaledWidth - safeMargin * 2, scaledHeight - safeMargin * 2);
         
+        // Draw cup wrap outline
+        ctx.strokeStyle = '#0000ff';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([]);
+        
+        // Calculate cup wrap shape within safe area
+        const wrapX = x + safeMargin;
+        const wrapY = y + safeMargin;
+        const wrapWidth = scaledWidth - safeMargin * 2;
+        const wrapHeight = scaledHeight - safeMargin * 2;
+        
+        // Draw curved cup wrap shape
+        ctx.beginPath();
+        
+        // Calculate the curved cup wrap dimensions
+        const topWidth = wrapWidth * 1.05; // Top is slightly wider
+        const bottomWidth = wrapWidth * 0.95; // Bottom is slightly narrower
+        const curveHeight = wrapHeight * 0.05; // Height of the curved edges
+        
+        // Start from top-left
+        ctx.moveTo(wrapX + (wrapWidth - topWidth)/2, wrapY);
+        
+        // Top curved edge
+        ctx.quadraticCurveTo(
+            wrapX + wrapWidth/2, wrapY - curveHeight,
+            wrapX + (wrapWidth + topWidth)/2, wrapY
+        );
+        
+        // Right side (slightly angled inward)
+        ctx.lineTo(wrapX + (wrapWidth + bottomWidth)/2, wrapY + wrapHeight);
+        
+        // Bottom curved edge
+        ctx.quadraticCurveTo(
+            wrapX + wrapWidth/2, wrapY + wrapHeight + curveHeight,
+            wrapX + (wrapWidth - bottomWidth)/2, wrapY + wrapHeight
+        );
+        
+        // Left side (slightly angled inward)
+        ctx.lineTo(wrapX + (wrapWidth - topWidth)/2, wrapY);
+        
+        ctx.stroke();
+        
         // Draw cutting guides
         ctx.strokeStyle = '#0000ff';
         ctx.lineWidth = 1;
-        ctx.setLineDash([]);
+        ctx.setLineDash([2, 2]);
         
         // Vertical center line
         ctx.beginPath();
-        ctx.moveTo(x + scaledWidth/2, y);
-        ctx.lineTo(x + scaledWidth/2, y + scaledHeight);
+        ctx.moveTo(wrapX + wrapWidth/2, wrapY);
+        ctx.lineTo(wrapX + wrapWidth/2, wrapY + wrapHeight);
         ctx.stroke();
         
         // Horizontal center line
         ctx.beginPath();
-        ctx.moveTo(x, y + scaledHeight/2);
-        ctx.lineTo(x + scaledWidth, y + scaledHeight/2);
+        ctx.moveTo(wrapX, wrapY + wrapHeight/2);
+        ctx.lineTo(wrapX + wrapWidth, wrapY + wrapHeight/2);
         ctx.stroke();
         
         // Draw design content
-        this.drawPrintContent(ctx, x, y, scaledWidth, scaledHeight);
+        this.drawPrintContent(ctx, wrapX, wrapY, wrapWidth, wrapHeight);
         
         // Add labels
         ctx.fillStyle = '#000000';
@@ -539,24 +664,67 @@ class CupDesigner {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, width, height);
         
-        // Draw design content at high resolution
-        this.drawPrintContent(ctx, 0, 0, width, height);
+        // Calculate cup wrap area
+        const bleedPixels = this.bleedArea * this.dpi / 2.54;
+        const wrapX = bleedPixels;
+        const wrapY = bleedPixels;
+        const wrapWidth = width - bleedPixels * 2;
+        const wrapHeight = height - bleedPixels * 2;
+        
+        // Draw design content at high resolution within cup wrap area
+        this.drawPrintContent(ctx, wrapX, wrapY, wrapWidth, wrapHeight);
         
         // Add cutting guides
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 2;
         
         // Bleed area
-        const bleedPixels = this.bleedArea * this.dpi / 2.54;
-        ctx.strokeRect(bleedPixels, bleedPixels, 
-                      width - bleedPixels * 2, height - bleedPixels * 2);
+        ctx.strokeRect(bleedPixels, bleedPixels, wrapWidth, wrapHeight);
+        
+        // Draw cup wrap outline
+        ctx.strokeStyle = '#0000ff';
+        ctx.lineWidth = 3;
+        
+        // Calculate the curved cup wrap dimensions
+        const topWidth = wrapWidth * 1.05; // Top is slightly wider
+        const bottomWidth = wrapWidth * 0.95; // Bottom is slightly narrower
+        const curveHeight = wrapHeight * 0.05; // Height of the curved edges
+        
+        // Draw curved cup wrap shape
+        ctx.beginPath();
+        
+        // Start from top-left
+        ctx.moveTo(wrapX + (wrapWidth - topWidth)/2, wrapY);
+        
+        // Top curved edge
+        ctx.quadraticCurveTo(
+            wrapX + wrapWidth/2, wrapY - curveHeight,
+            wrapX + (wrapWidth + topWidth)/2, wrapY
+        );
+        
+        // Right side (slightly angled inward)
+        ctx.lineTo(wrapX + (wrapWidth + bottomWidth)/2, wrapY + wrapHeight);
+        
+        // Bottom curved edge
+        ctx.quadraticCurveTo(
+            wrapX + wrapWidth/2, wrapY + wrapHeight + curveHeight,
+            wrapX + (wrapWidth - bottomWidth)/2, wrapY + wrapHeight
+        );
+        
+        // Left side (slightly angled inward)
+        ctx.lineTo(wrapX + (wrapWidth - topWidth)/2, wrapY);
+        
+        ctx.stroke();
         
         // Center lines
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([5, 5]);
         ctx.beginPath();
-        ctx.moveTo(width/2, 0);
-        ctx.lineTo(width/2, height);
-        ctx.moveTo(0, height/2);
-        ctx.lineTo(width, height/2);
+        ctx.moveTo(wrapX + wrapWidth/2, wrapY);
+        ctx.lineTo(wrapX + wrapWidth/2, wrapY + wrapHeight);
+        ctx.moveTo(wrapX, wrapY + wrapHeight/2);
+        ctx.lineTo(wrapX + wrapWidth, wrapY + wrapHeight/2);
         ctx.stroke();
     }
 
